@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>STATION // Weather Observatory</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0e161f;
+    --panel:#141f2b;
+    --panel-2:#182633;
+    --line:#26374a;
+    --text:#e7edf3;
+    --muted:#7f93a6;
+    --amber:#e8a33d;
+    --sky:#4fa8d8;
+    --bad:#e0654f;
+    --radius:2px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(1100px 500px at 15% -10%, rgba(79,168,216,0.08), transparent 60%),
+      radial-gradient(900px 500px at 100% 0%, rgba(232,163,61,0.06), transparent 55%),
+      var(--bg);
+    color:var(--text);
+    font-family:'IBM Plex Sans', sans-serif;
+    min-height:100vh;
+    padding:32px 20px 80px;
+  }
+  .wrap{max-width:960px;margin:0 auto;}
+
+  /* ---- Header / station ident ---- */
+  header{
+    display:flex;justify-content:space-between;align-items:flex-end;
+    border-bottom:1px solid var(--line);
+    padding-bottom:16px;margin-bottom:28px;
+    flex-wrap:wrap;gap:14px;
+  }
+  .brand{display:flex;flex-direction:column;gap:2px;}
+  .brand .mark{
+    font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:22px;
+    letter-spacing:0.5px;
+  }
+  .brand .mark span{color:var(--amber);}
+  .brand .sub{
+    font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted);
+    letter-spacing:1.5px;text-transform:uppercase;
+  }
+  #clock{
+    font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--muted);
+    text-align:right;line-height:1.6;
+  }
+  #clock b{color:var(--text);font-weight:600;}
+
+  /* ---- Search ---- */
+  .search-block{position:relative;margin-bottom:26px;}
+  .search-row{
+    display:flex;border:1px solid var(--line);background:var(--panel);
+    border-radius:var(--radius);overflow:visible;
+  }
+  .search-row .ico{
+    display:flex;align-items:center;padding:0 14px;color:var(--muted);
+    border-right:1px solid var(--line);
+    font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:1px;
+  }
+  #cityInput{
+    flex:1;background:transparent;border:none;outline:none;
+    color:var(--text);font-family:'IBM Plex Mono',monospace;font-size:15px;
+    padding:14px 12px;
+  }
+  #cityInput::placeholder{color:var(--muted);}
+  #searchBtn{
+    background:var(--amber);border:none;color:#1a1206;
+    font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:12px;
+    letter-spacing:1px;text-transform:uppercase;padding:0 22px;cursor:pointer;
+    transition:filter .15s ease;
+  }
+  #searchBtn:hover{filter:brightness(1.1);}
+  #searchBtn:active{filter:brightness(0.9);}
+
+  #suggestions{
+    position:absolute;top:calc(100% + 4px);left:0;right:0;
+    background:var(--panel-2);border:1px solid var(--line);
+    border-radius:var(--radius);overflow:hidden;z-index:20;
+    display:none;
+  }
+  .suggestion{
+    padding:11px 14px;font-family:'IBM Plex Mono',monospace;font-size:13px;
+    cursor:pointer;border-bottom:1px solid var(--line);color:var(--text);
+    display:flex;justify-content:space-between;gap:10px;
+  }
+  .suggestion:last-child{border-bottom:none;}
+  .suggestion:hover{background:rgba(232,163,61,0.08);}
+  .suggestion .region{color:var(--muted);font-size:11px;}
+
+  #status{
+    font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--muted);
+    min-height:18px;margin:-14px 0 18px 2px;letter-spacing:.3px;
+  }
+  #status.err{color:var(--bad);}
+
+  /* ---- Layout ---- */
+  .hidden{display:none !important;}
+
+  .hero{
+    border:1px solid var(--line);background:var(--panel);
+    border-radius:var(--radius);padding:26px 28px;
+    display:flex;justify-content:space-between;align-items:center;
+    gap:24px;flex-wrap:wrap;margin-bottom:18px;
+    position:relative;overflow:hidden;
+  }
+  .hero::before{
+    content:'';position:absolute;inset:0;
+    background:linear-gradient(120deg, transparent 40%, rgba(79,168,216,0.05));
+    pointer-events:none;
+  }
+  .hero-loc{display:flex;flex-direction:column;gap:6px;z-index:1;}
+  .hero-loc .name{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:26px;}
+  .hero-loc .meta{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted);letter-spacing:1px;}
+  .hero-loc .cond{
+    margin-top:6px;display:flex;align-items:center;gap:8px;
+    font-family:'IBM Plex Sans';font-size:14px;color:var(--sky);
+  }
+  .hero-temp{display:flex;align-items:center;gap:18px;z-index:1;}
+  .hero-temp .big{
+    font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:76px;
+    line-height:1;color:var(--text);
+  }
+  .hero-temp .big sup{font-size:28px;color:var(--amber);font-weight:500;}
+  .hero-temp .side{
+    font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--muted);line-height:2;
+  }
+  .hero-temp .side b{color:var(--text);}
+
+  .grid{
+    display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px;
+  }
+  @media (max-width:760px){.grid{grid-template-columns:repeat(2,1fr);}}
+
+  .tile{
+    border:1px solid var(--line);background:var(--panel);border-radius:var(--radius);
+    padding:16px 16px 18px;display:flex;flex-direction:column;gap:10px;
+  }
+  .tile .label{
+    font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:1.5px;
+    color:var(--muted);text-transform:uppercase;
+  }
+  .tile .value{font-family:'Space Grotesk',sans-serif;font-size:26px;font-weight:700;}
+  .tile .value small{font-size:13px;color:var(--muted);font-weight:400;}
+
+  /* humidity ring */
+  .ring-wrap{display:flex;align-items:center;gap:12px;}
+  .ring{position:relative;width:56px;height:56px;flex:none;}
+  .ring svg{transform:rotate(-90deg);}
+  .ring .pct{
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--sky);
+  }
+
+  /* wind compass */
+  .compass{position:relative;width:56px;height:56px;flex:none;}
+  .compass .arrow{
+    position:absolute;left:50%;top:50%;width:2px;height:22px;background:var(--amber);
+    transform-origin:bottom center;
+    transform:translate(-50%,-100%) rotate(0deg);
+    transition:transform .4s ease;
+  }
+  .compass .arrow::after{
+    content:'';position:absolute;top:-1px;left:50%;transform:translateX(-50%);
+    border-left:4px solid transparent;border-right:4px solid transparent;
+    border-bottom:6px solid var(--amber);
+  }
+
+  /* pressure bar */
+  .pbar{width:100%;height:5px;background:var(--line);border-radius:3px;overflow:hidden;}
+  .pbar-fill{height:100%;background:linear-gradient(90deg,var(--sky),var(--amber));}
+
+  /* ---- Hourly strip ---- */
+  .section-title{
+    font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:1.5px;
+    text-transform:uppercase;color:var(--muted);margin:26px 2px 10px;
+  }
+  .hourly-strip{
+    display:flex;gap:0;overflow-x:auto;border:1px solid var(--line);
+    background:var(--panel);border-radius:var(--radius);
+  }
+  .hcell{
+    flex:none;width:78px;padding:14px 8px;text-align:center;
+    border-right:1px solid var(--line);
+  }
+  .hcell:last-child{border-right:none;}
+  .hcell .t{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted);}
+  .hcell .icon{margin:8px auto;}
+  .hcell .v{font-family:'Space Grotesk',sans-serif;font-size:15px;font-weight:700;}
+
+  /* ---- Daily forecast ---- */
+  .daily{
+    display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:10px;
+  }
+  @media (max-width:760px){.daily{grid-template-columns:repeat(2,1fr);}}
+  .dcell{
+    border:1px solid var(--line);background:var(--panel);border-radius:var(--radius);
+    padding:14px;display:flex;flex-direction:column;align-items:center;gap:8px;
+  }
+  .dcell .day{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:1px;color:var(--muted);}
+  .dcell .range{font-family:'IBM Plex Mono',monospace;font-size:12px;}
+  .dcell .range .hi{color:var(--text);font-weight:600;}
+  .dcell .range .lo{color:var(--muted);}
+
+  footer{
+    text-align:center;margin-top:36px;font-family:'IBM Plex Mono',monospace;
+    font-size:10.5px;color:var(--muted);letter-spacing:.5px;
+  }
+
+  /* skeleton / empty state */
+  .empty{
+    border:1px dashed var(--line);border-radius:var(--radius);padding:60px 20px;
+    text-align:center;color:var(--muted);font-family:'IBM Plex Mono',monospace;font-size:13px;
+  }
+  .empty b{color:var(--text);}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <div class="mark">STATION<span>//</span>OBS</div>
+      <div class="sub">Live Atmospheric Readout</div>
+    </div>
+    <div id="clock">--</div>
+  </header>
+
+  <div class="search-block">
+    <div class="search-row">
+      <div class="ico">CITY</div>
+      <input id="cityInput" type="text" placeholder="Search a city — e.g. Nairobi, Osaka, Lima" autocomplete="off">
+      <button id="searchBtn">Search</button>
+    </div>
+    <div id="suggestions"></div>
+  </div>
+  <div id="status"></div>
+
+  <div id="empty" class="empty">Enter a city above to pull its <b>live station data</b>.</div>
+
+  <div id="dashboard" class="hidden">
+    <div class="hero">
+      <div class="hero-loc">
+        <div class="name" id="locName">—</div>
+        <div class="meta" id="locMeta">—</div>
+        <div class="cond"><span id="condIcon"></span><span id="condText">—</span></div>
+      </div>
+      <div class="hero-temp">
+        <div class="big" id="bigTemp">—<sup id="tempUnit">°C</sup></div>
+        <div class="side">
+          Feels like <b id="feelsLike">—</b><br>
+          High <b id="hiTemp">—</b> / Low <b id="loTemp">—</b><br>
+          Updated <b id="updatedAt">—</b>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="tile">
+        <div class="label">Humidity</div>
+        <div class="ring-wrap">
+          <div class="ring">
+            <svg width="56" height="56" viewBox="0 0 56 56">
+              <circle cx="28" cy="28" r="24" fill="none" stroke="#26374a" stroke-width="5"/>
+              <circle id="humRing" cx="28" cy="28" r="24" fill="none" stroke="#4fa8d8" stroke-width="5" stroke-linecap="round" stroke-dasharray="150.8" stroke-dashoffset="150.8"/>
+            </svg>
+            <div class="pct" id="humPct">—</div>
+          </div>
+          <div class="value" id="humVal" style="font-size:18px;">— <small>rel.</small></div>
+        </div>
+      </div>
+
+      <div class="tile">
+        <div class="label">Wind</div>
+        <div class="ring-wrap">
+          <div class="compass">
+            <svg width="56" height="56" viewBox="0 0 56 56">
+              <circle cx="28" cy="28" r="26" fill="none" stroke="#26374a" stroke-width="1"/>
+              <text x="28" y="10" fill="#7f93a6" font-size="7" text-anchor="middle" font-family="IBM Plex Mono">N</text>
+            </svg>
+            <div class="arrow" id="windArrow"></div>
+          </div>
+          <div>
+            <div class="value" id="windSpeed" style="font-size:18px;">—</div>
+            <div class="label" id="windDir" style="margin-top:2px;">—</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tile">
+        <div class="label">Pressure</div>
+        <div class="value" id="pressureVal">—</div>
+        <div class="pbar"><div class="pbar-fill" id="pressureBar" style="width:0%"></div></div>
+      </div>
+
+      <div class="tile">
+        <div class="label">Precipitation</div>
+        <div class="value" id="precipVal">—</div>
+        <div class="label" id="precipNote" style="text-transform:none;">last hour</div>
+      </div>
+    </div>
+
+    <div class="section-title">Next 24 Hours</div>
+    <div class="hourly-strip" id="hourlyStrip"></div>
+
+    <div class="section-title">5-Day Outlook</div>
+    <div class="daily" id="dailyGrid"></div>
+  </div>
+
+  <footer>DATA · OPEN-METEO.COM — NO KEY REQUIRED — UPDATED VIA FETCH/ASYNC-AWAIT</footer>
+</div>
+
+<script>
+/* ============================================================
+   Weather Dashboard — vanilla JS, Fetch API + async/await
+   Data source: Open-Meteo (geocoding + forecast), no API key
+   ============================================================ */
+
+const els = {
+  input: document.getElementById('cityInput'),
+  btn: document.getElementById('searchBtn'),
+  suggestions: document.getElementById('suggestions'),
+  status: document.getElementById('status'),
+  empty: document.getElementById('empty'),
+  dashboard: document.getElementById('dashboard'),
+  clock: document.getElementById('clock'),
+};
+
+// ---- Weather-code -> {label, icon(svg), group} -----------------
+function weatherInfo(code, isDay){
+  const sun = isDay ? '#e8a33d' : '#4fa8d8';
+  const icon = (paths) => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none">${paths}</svg>`;
+  const table = {
+    0:  {label:'Clear sky', icon: icon(`<circle cx="12" cy="12" r="5" fill="${sun}"/>`)},
+    1:  {label:'Mainly clear', icon: icon(`<circle cx="10" cy="12" r="5" fill="${sun}"/><path d="M15 16a4 4 0 100-8" stroke="#7f93a6" stroke-width="1.5" fill="none"/>`)},
+    2:  {label:'Partly cloudy', icon: icon(`<circle cx="9" cy="10" r="4" fill="${sun}"/><path d="M6 17h11a3.5 3.5 0 000-7 5 5 0 00-9.6 1.5A3.5 3.5 0 006 17z" fill="#8ea3b6"/>`)},
+    3:  {label:'Overcast', icon: icon(`<path d="M5 17h13a3.5 3.5 0 000-7 5.5 5.5 0 00-10.6 1.6A3.5 3.5 0 005 17z" fill="#8ea3b6"/>`)},
+    45: {label:'Fog', icon: icon(`<path d="M4 9h16M4 13h16M4 17h16" stroke="#7f93a6" stroke-width="1.6" stroke-linecap="round"/>`)},
+    48: {label:'Rime fog', icon: icon(`<path d="M4 9h16M4 13h16M4 17h16" stroke="#7f93a6" stroke-width="1.6" stroke-linecap="round"/>`)},
+    51: {label:'Light drizzle', icon: icon(`<path d="M5 13h14a3.5 3.5 0 000-7 5.5 5.5 0 00-10.6 1.6A3.5 3.5 0 005 13z" fill="#8ea3b6"/><path d="M9 18l-1 2M15 18l-1 2" stroke="${'#4fa8d8'}" stroke-width="1.6" stroke-linecap="round"/>`)},
+    53: {label:'Drizzle', icon: icon(`<path d="M5 13h14a3.5 3.5 0 000-7 5.5 5.5 0 00-10.6 1.6A3.5 3.5 0 005 13z" fill="#8ea3b6"/><path d="M9 18l-1 2M15 18l-1 2" stroke="#4fa8d8" stroke-width="1.6" stroke-linecap="round"/>`)},
+    55: {label:'Dense drizzle', icon: icon(`<path d="M5 13h14a3.5 3.5 0 000-7 5.5 5.5 0 00-10.6 1.6A3.5 3.5 0 005 13z" fill="#8ea3b6"/><path d="M9 18l-1 2M15 18l-1 2M12 19l-1 2" stroke="#4fa8d8" stroke-width="1.6" stroke-linecap="round"/>`)},
+    61: {label:'Light rain', icon: icon(`<path d="M5 12h14a3.5 3.5 0 000-7 5.5 5.5 0 00-10.6 1.6A3.5 3.5 0 005 12z" fill="#8ea3b6"/><path d="M8 17l-1.5 3M13 17l-1.5 3M18 17l-1.5 3" stroke="#4fa8d8" stroke-width="1.6" stroke-linecap="round"/>`)},
+    63: {label:'Rain', icon: icon(`<path d="M5 12h14a3.5 3.5 0 000-7 5.5 5.5 0 00-10.6 1.6A3.5 3.5 0 005 12z" fill="#8ea3b6"/><path d="M8 17l-1.5 3M13 17l-1.5 3M18 17l-1.5 3" stroke="#4fa8d8" stroke-width="1.8" stroke-linecap="round"/>`)},
+    65: {label:'Heavy rain', icon: icon(`<path d="M5 12h14a3.5 3.5 0 000-7 5.5 5.5 0 00-10.6 1.6A3.5 3.5 0 005 12z" fill="#7f93a6"/><path d="M7 17l-1.5 3M11 17l-1.5 3M15 17l-1.5 3M19 17l-1.5 3" stroke="#4fa8d8" stroke-width="1.8" stroke-linecap="round"/>`)},
+    71: {label:'Light snow', icon: icon(`<path d="M5 12h14a3.5 3.5 0 000-7 5.5 5.5 0 00-10.6 1.6A3.5 3.5 0 005 12z" fill="#8ea3b6"/><circle cx="8" cy="18" r="1" fill="#e7edf3"/><circle cx="13" cy="19" r="1" fill="#e7edf3"/><circle cx="17" cy="17" r="1" fill="#e7edf3"/>`)},
+    73: {label:'Snow', icon: icon(`<path d="M5 12h14a3.5 3.5 0 000-7 5.5 5.5 0 00-10.6 1.6A3.5 3.5 0 005 12z" fill="#8ea3b6"/><circle cx="8" cy="18" r="1.2" fill="#e7edf3"/><circle cx="13" cy="19" r="1.2" fill="#e7edf3"/><circle cx="17" cy="17" r="1.2" fill="#e7edf3"/>`)},
+    75: {label:'Heavy snow', icon: icon(`<path d="M5 12h14a3.5 3.5 0 000-7 5.5 5.5 0 00-10.6 1.6A3.5 3.5 0 005 12z" fill="#7f93a6"/><circle cx="7" cy="18" r="1.2" fill="#e7edf3"/><circle cx="12" cy="19" r="1.2" fill="#e7edf3"/><circle cx="17" cy="17" r="1.2" fill="#e7edf3"/><circle cx="10" cy="20.5" r="1" fill="#e7edf3"/>`)},
+    80: {label:'Rain showers', icon: icon(`<path d="M5 12h14a3.5 3.5 0 000-7 5.5 5.5 0 00-10.6 1.6A3.5 3.5 0 005 12z" fill="#8ea3b6"/><path d="M8 17l-1.5 3M13 17l-1.5 3M18 17l-1.5 3" stroke="#4fa8d8" stroke-width="1.6" stroke-linecap="round"/>`)},
+    81: {label:'Showers', icon: icon(`<path d="M5 12h14a3.5 3.5 0 000-7 5.5 5.5 0 00-10.6 1.6A3.5 3.5 0 005 12z" fill="#7f93a6"/><path d="M8 17l-1.5 3M13 17l-1.5 3M18 17l-1.5 3" stroke="#4fa8d8" stroke-width="1.8" stroke-linecap="round"/>`)},
+    82: {label:'Violent showers', icon: icon(`<path d="M5 12h14a3.5 3.5 0 000-7 5.5 5.5 0 00-10.6 1.6A3.5 3.5 0 005 12z" fill="#6b8098"/><path d="M7 17l-1.5 3M11 17l-1.5 3M15 17l-1.5 3M19 17l-1.5 3" stroke="#4fa8d8" stroke-width="2" stroke-linecap="round"/>`)},
+    95: {label:'Thunderstorm', icon: icon(`<path d="M5 12h14a3.5 3.5 0 000-7 5.5 5.5 0 00-10.6 1.6A3.5 3.5 0 005 12z" fill="#6b8098"/><path d="M13 15l-3 5h3l-2 4" stroke="#e8a33d" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`)},
+    96: {label:'Thunderstorm, hail', icon: icon(`<path d="M5 12h14a3.5 3.5 0 000-7 5.5 5.5 0 00-10.6 1.6A3.5 3.5 0 005 12z" fill="#6b8098"/><path d="M13 15l-3 5h3l-2 4" stroke="#e8a33d" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`)},
+    99: {label:'Severe thunderstorm', icon: icon(`<path d="M5 12h14a3.5 3.5 0 000-7 5.5 5.5 0 00-10.6 1.6A3.5 3.5 0 005 12z" fill="#5a6f85"/><path d="M13 15l-3 5h3l-2 4" stroke="#e8a33d" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`)},
+  };
+  return table[code] || {label:'Unknown', icon: icon(`<circle cx="12" cy="12" r="5" stroke="#7f93a6" stroke-width="1.5" fill="none"/>`)};
+}
+
+function degToCompass(deg){
+  const dirs = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+  return dirs[Math.round(deg / 22.5) % 16];
+}
+
+function fmtDay(dateStr){
+  const d = new Date(dateStr + 'T00:00:00');
+  return d.toLocaleDateString(undefined, {weekday:'short'}).toUpperCase();
+}
+function fmtHour(dateStr){
+  const d = new Date(dateStr);
+  return d.toLocaleTimeString(undefined, {hour:'numeric'});
+}
+
+// ---- Status / error helpers -------------------------------------
+function setStatus(msg, isError=false){
+  els.status.textContent = msg || '';
+  els.status.classList.toggle('err', !!isError);
+}
+function setLoading(isLoading){
+  els.btn.disabled = isLoading;
+  els.btn.textContent = isLoading ? 'Loading…' : 'Search';
+}
+
+// ---- Geocoding: city name -> lat/lon -----------------------------
+async function geocodeCity(name){
+  const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=5&language=en&format=json`;
+  let res;
+  try{
+    res = await fetch(url);
+  }catch(networkErr){
+    throw new Error('NETWORK: Could not reach the geocoding service. Check your connection.');
+  }
+  if(!res.ok){
+    throw new Error(`GEOCODE: Service responded with status ${res.status}.`);
+  }
+  const data = await res.json();
+  if(!data.results || data.results.length === 0){
+    throw new Error(`NOT_FOUND: No city matched "${name}".`);
+  }
+  return data.results;
+}
+
+// ---- Forecast: lat/lon -> current + hourly + daily ---------------
+async function fetchForecast(lat, lon){
+  const params = new URLSearchParams({
+    latitude: lat,
+    longitude: lon,
+    current: 'temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m,wind_direction_10m,surface_pressure',
+    hourly: 'temperature_2m,weather_code,precipitation_probability',
+    daily: 'weather_code,temperature_2m_max,temperature_2m_min',
+    forecast_days: '6',
+    timezone: 'auto'
+  });
+  const url = `https://api.open-meteo.com/v1/forecast?${params.toString()}`;
+  let res;
+  try{
+    res = await fetch(url);
+  }catch(networkErr){
+    throw new Error('NETWORK: Could not reach the forecast service. Check your connection.');
+  }
+  if(!res.ok){
+    throw new Error(`FORECAST: Service responded with status ${res.status}.`);
+  }
+  return res.json();
+}
+
+// ---- Rendering -----------------------------------------------------
+function renderDashboard(place, data){
+  els.empty.classList.add('hidden');
+  els.dashboard.classList.remove('hidden');
+
+  const cur = data.current;
+  const info = weatherInfo(cur.weather_code, cur.is_day);
+
+  document.getElementById('locName').textContent = `${place.name}${place.admin1 ? ', ' + place.admin1 : ''}`;
+  document.getElementById('locMeta').textContent =
+    `${place.country || ''} · ${place.latitude.toFixed(2)}°, ${place.longitude.toFixed(2)}° · TZ ${data.timezone_abbreviation || data.timezone}`;
+  document.getElementById('condIcon').innerHTML = info.icon;
+  document.getElementById('condText').textContent = info.label;
+
+  document.getElementById('bigTemp').innerHTML = `${Math.round(cur.temperature_2m)}<sup id="tempUnit">°${data.current_units.temperature_2m.replace('°','')}</sup>`;
+  document.getElementById('feelsLike').textContent = `${Math.round(cur.apparent_temperature)}°`;
+
+  const today = data.daily;
+  document.getElementById('hiTemp').textContent = `${Math.round(today.temperature_2m_max[0])}°`;
+  document.getElementById('loTemp').textContent = `${Math.round(today.temperature_2m_min[0])}°`;
+  document.getElementById('updatedAt').textContent = new Date(cur.time).toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'});
+
+  // Humidity ring
+  const hum = cur.relative_humidity_2m;
+  const circumference = 150.8;
+  const offset = circumference - (circumference * Math.min(hum,100) / 100);
+  document.getElementById('humRing').style.strokeDashoffset = offset;
+  document.getElementById('humPct').textContent = `${hum}%`;
+  document.getElementById('humVal').innerHTML = `${hum}% <small>rel.</small>`;
+
+  // Wind
+  document.getElementById('windSpeed').textContent = `${Math.round(cur.wind_speed_10m)} ${data.current_units.wind_speed_10m}`;
+  document.getElementById('windDir').textContent = `FROM ${degToCompass(cur.wind_direction_10m)}`;
+  document.getElementById('windArrow').style.transform = `translate(-50%,-100%) rotate(${cur.wind_direction_10m}deg)`;
+
+  // Pressure (typical range ~980-1040 hPa for bar visualization)
+  const pressure = cur.surface_pressure;
+  document.getElementById('pressureVal').textContent = `${Math.round(pressure)} hPa`;
+  const pct = Math.max(0, Math.min(100, ((pressure - 980) / (1040 - 980)) * 100));
+  document.getElementById('pressureBar').style.width = `${pct}%`;
+
+  // Precipitation
+  document.getElementById('precipVal').textContent = `${cur.precipitation} ${data.current_units.precipitation}`;
+
+  // Hourly strip — next 24h starting from current hour
+  const hourly = data.hourly;
+  const nowIdx = hourly.time.findIndex(t => new Date(t) >= new Date(cur.time)) ;
+  const startIdx = nowIdx === -1 ? 0 : nowIdx;
+  const strip = document.getElementById('hourlyStrip');
+  strip.innerHTML = '';
+  for(let i = startIdx; i < Math.min(startIdx + 24, hourly.time.length); i++){
+    const hInfo = weatherInfo(hourly.weather_code[i], 1);
+    const cell = document.createElement('div');
+    cell.className = 'hcell';
+    cell.innerHTML = `
+      <div class="t">${i === startIdx ? 'NOW' : fmtHour(hourly.time[i])}</div>
+      <div class="icon">${hInfo.icon}</div>
+      <div class="v">${Math.round(hourly.temperature_2m[i])}°</div>
+    `;
+    strip.appendChild(cell);
+  }
+
+  // Daily grid — next 5 days
+  const daily = data.daily;
+  const dgrid = document.getElementById('dailyGrid');
+  dgrid.innerHTML = '';
+  for(let i = 0; i < Math.min(5, daily.time.length); i++){
+    const dInfo = weatherInfo(daily.weather_code[i], 1);
+    const cell = document.createElement('div');
+    cell.className = 'dcell';
+    cell.innerHTML = `
+      <div class="day">${i === 0 ? 'TODAY' : fmtDay(daily.time[i])}</div>
+      ${dInfo.icon}
+      <div class="range"><span class="hi">${Math.round(daily.temperature_2m_max[i])}°</span> / <span class="lo">${Math.round(daily.temperature_2m_min[i])}°</span></div>
+    `;
+    dgrid.appendChild(cell);
+  }
+}
+
+// ---- Main search flow -----------------------------------------------
+async function runSearch(cityName){
+  if(!cityName || !cityName.trim()){
+    setStatus('Enter a city name to search.', true);
+    return;
+  }
+  els.suggestions.style.display = 'none';
+  setLoading(true);
+  setStatus('Contacting station network…');
+
+  try{
+    const results = await geocodeCity(cityName.trim());
+
+    if(results.length > 1){
+      // Show disambiguation instead of guessing
+      showSuggestions(results);
+      setStatus(`Found ${results.length} matches — pick one below.`);
+      setLoading(false);
+      return;
+    }
+
+    await loadPlace(results[0]);
+  }catch(err){
+    handleError(err);
+  }finally{
+    setLoading(false);
+  }
+}
+
+async function loadPlace(place){
+  setStatus(`Pulling live readout for ${place.name}…`);
+  try{
+    const data = await fetchForecast(place.latitude, place.longitude);
+    renderDashboard(place, data);
+    setStatus(`Live · ${place.name}${place.admin1 ? ', ' + place.admin1 : ''} · ${place.country || ''}`);
+  }catch(err){
+    handleError(err);
+  }
+}
+
+function handleError(err){
+  const msg = err.message || 'Unknown error.';
+  if(msg.startsWith('NOT_FOUND')){
+    setStatus(`No city found matching that name. Try a different spelling.`, true);
+  }else if(msg.startsWith('NETWORK')){
+    setStatus(`Connection lost — could not reach the weather network. Retry when you're back online.`, true);
+  }else{
+    setStatus(`Something went wrong pulling that data: ${msg}`, true);
+  }
+}
+
+function showSuggestions(results){
+  els.suggestions.innerHTML = '';
+  results.forEach(r => {
+    const row = document.createElement('div');
+    row.className = 'suggestion';
+    row.innerHTML = `<span>${r.name}</span><span class="region">${[r.admin1, r.country].filter(Boolean).join(', ')}</span>`;
+    row.addEventListener('click', async () => {
+      els.suggestions.style.display = 'none';
+      setLoading(true);
+      await loadPlace(r);
+      setLoading(false);
+    });
+    els.suggestions.appendChild(row);
+  });
+  els.suggestions.style.display = 'block';
+}
+
+// ---- Events -----------------------------------------------------------
+els.btn.addEventListener('click', () => runSearch(els.input.value));
+els.input.addEventListener('keydown', (e) => {
+  if(e.key === 'Enter') runSearch(els.input.value);
+});
+document.addEventListener('click', (e) => {
+  if(!els.suggestions.contains(e.target) && e.target !== els.input){
+    els.suggestions.style.display = 'none';
+  }
+});
+
+// ---- Clock --------------------------------------------------------------
+function tickClock(){
+  const now = new Date();
+  els.clock.innerHTML = `<b>${now.toLocaleTimeString()}</b><br>${now.toLocaleDateString(undefined,{weekday:'long', month:'short', day:'numeric'})}`;
+}
+tickClock();
+setInterval(tickClock, 1000);
+
+// ---- Initial load: try a default city (best-effort, errors handled) ----
+(async function init(){
+  try{
+    await runSearch('London');
+    els.input.value = 'London';
+  }catch(e){
+    // handled inside runSearch
+  }
+})();
+</script>
+</body>
+</html>
